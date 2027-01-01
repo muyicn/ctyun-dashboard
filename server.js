@@ -231,11 +231,12 @@ function scheduleRoutineFoldDayRollover() {
 scheduleRoutineFoldDayRollover();
 
 // 自动日志清理维护定时器：每小时执行一次，自动清理超过 3 天的历史日志或多于 2000 条的数据
-setInterval(() => {
+const logCleanupTimer = setInterval(() => {
   if (logs.length > 1500) {
     logs.splice(0, logs.length - 1000);
   }
 }, 3600 * 1000);
+if (logCleanupTimer.unref) logCleanupTimer.unref();
 
 /** 智能推断平台归属 */
 function inferLogPlatform(source, platform) {
@@ -6526,9 +6527,18 @@ function rewardNeedsDesktop(prodId, prodType) {
     return;
   }
 
-  // 21. 重启保活守护
+  // 21. 重启保活守护 (严格要求必须登录且为管理员)
   if (req.method === 'POST' && pathname === '/api/keeper/restart') {
-    appendLog('Keeper', '收到重启指令，正在重置所有保活周期...', 'warning');
+    const session = getSessionFromReq(req);
+    if (!session) {
+      jsonResponse(res, { error: '未授权：请登录后再操作' }, 401);
+      return;
+    }
+    if (session.role !== 'admin') {
+      jsonResponse(res, { error: '权限不足：仅管理员可重置全局保活守护通道' }, 403);
+      return;
+    }
+    appendLog('Keeper', `管理员 [${session.username}] 触发重启指令，正在重置所有保活周期...`, 'warning');
     for (const [id, client] of clientInstances.entries()) {
       client.stopKeepAliveWorker();
     }
