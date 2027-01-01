@@ -3918,12 +3918,17 @@ async function triggerTask(accId, taskType) {
   }
 }
 
-// 7. 重启保活守护
+// 7. 重启保活守护 (仅管理员)
 async function restartKeeper() {
   if (!confirm("确定要平滑重置所有云电脑保活守护通道吗？")) return;
   showToast("正在重置保活通道...", "info");
   try {
-    await authFetch("/api/keeper/restart", { method: "POST" });
+    const res = await authFetch("/api/keeper/restart", { method: "POST" });
+    if (!res.ok) {
+      const errData = await res.json().catch(() => ({}));
+      showToast(errData.error || `发送指令失败 (HTTP ${res.status})`, "error");
+      return;
+    }
     showToast("指令已发送，保活长连接已重新建立", "success");
   } catch (e) {
     showToast("发送指令失败", "error");
